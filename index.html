@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Wedding Budget Dashboard</title>
+<meta name="claude:search" content="A wedding budget tracker. Shows budget allocation per item in a pie chart, lets you enter advance paid and final totals, moves savings or overruns into the miscellaneous budget with notes, and tracks debts and extra expenses.">
+<style>
+:root{--bg:#fffaf5;--card:#fff;--tx:#2b2220;--mu:#7a6a64;--bd:#eadfd8;--ac:#b4413a;--ok:#2e7d4f;--bad:#c0392b;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1c1816;--card:#26201e;--tx:#f3e9e4;--mu:#b3a39c;--bd:#3d3330;--ac:#e5736b;--ok:#6bcf93;--bad:#ff8a7a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#1c1816;--card:#26201e;--tx:#f3e9e4;--mu:#b3a39c;--bd:#3d3330;--ac:#e5736b;--ok:#6bcf93;--bad:#ff8a7a;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1100px;margin:0 auto;padding:16px}
+h1{font-size:24px;margin:4px 0 2px}h2{font-size:17px;margin:0 0 10px}
+.sub{color:var(--mu);margin:0 0 14px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.card,.sec{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px}
+.sec{margin-bottom:14px}
+.card small{color:var(--mu);display:block}.card b{font-size:19px}
+.pie{display:flex;flex-wrap:wrap;gap:18px;align-items:center}
+.pie svg{width:260px;max-width:100%;height:auto}
+.leg{flex:1;min-width:220px;font-size:13px}
+.leg div{display:flex;align-items:center;gap:6px;padding:1px 0}
+.leg i{width:10px;height:10px;border-radius:3px;flex:none}
+.leg span{margin-left:auto;color:var(--mu)}
+.wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:720px}
+th,td{padding:5px 6px;border-bottom:1px solid var(--bd);text-align:right;white-space:nowrap}
+th{font-size:12px;color:var(--mu);font-weight:600}
+th:first-child,td:first-child{text-align:left}
+td:last-child{text-align:left;font-size:12px}
+input{font:inherit;color:var(--tx);background:transparent;border:1px solid var(--bd);border-radius:6px;padding:4px 6px;width:100px;text-align:right}
+input.n{width:170px;text-align:left}
+input:focus{outline:2px solid var(--ac);outline-offset:0}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.mu{color:var(--mu)}
+tr.misc td{background:rgba(180,65,58,.07);font-weight:600}
+.notes{margin:10px 0 0;padding-left:18px;font-size:13px}
+button{font:inherit;background:var(--ac);color:#fff;border:0;border-radius:8px;padding:6px 12px;cursor:pointer;margin-top:8px}
+</style>
+</head>
+<body>
+<main>
+<h1>Wedding Budget Dashboard</h1>
+<p class="sub">Wedding on 15 January · all figures in ₹ · everything below updates together and is saved in this browser</p>
+<div class="cards" id="cards"></div>
+
+<div class="sec"><h2>Budget allocation</h2><div class="pie"><svg id="pie" viewBox="0 0 200 200" role="img" aria-label="Budget pie chart"></svg><div class="leg" id="leg"></div></div></div>
+
+<div class="sec"><h2>Budget and expenses</h2>
+<div class="wrap"><table><thead><tr><th>Item</th><th>Budget</th><th>Advance given</th><th>Total (final cost)</th><th>Remaining</th><th>Status</th></tr></thead><tbody id="bt"></tbody></table></div>
+<p class="sub" style="margin:8px 0 0">Enter the final cost in <b>Total</b> once it is fixed. If it is below budget, the saving is added to Miscellaneous; if above, the extra is taken from it. Until then, Remaining uses the budget.</p>
+<ul class="notes" id="notes"></ul></div>
+
+<div class="sec"><h2>Other expenses (paid from Miscellaneous)</h2>
+<div class="wrap"><table style="min-width:360px"><thead><tr><th>Expense name</th><th>Amount spent</th></tr></thead><tbody id="et"></tbody><tfoot><tr><td><b>Total</b></td><td><b id="etot"></b></td></tr></tfoot></table></div>
+<button id="addE">+ Add row</button></div>
+
+<div class="sec"><h2>Debts</h2>
+<div class="wrap"><table style="min-width:560px"><thead><tr><th>Name</th><th>Total to pay</th><th>Paid</th><th>Remaining</th><th>Status</th></tr></thead><tbody id="dt"></tbody><tfoot><tr><td><b>Total</b></td><td><b id="dT"></b></td><td><b id="dP"></b></td><td><b id="dR"></b></td><td></td></tr></tfoot></table></div>
+<button id="addD">+ Add debt</button></div>
+</main>
+<script>
+var KEY="wedding-dash-v1";
+function defaults(){
+var r=[["Gold",665000],["Ornaments",10000],["Haldi dress (me and dad)",5000],["Reception dress",13000],["Camera",150000],["Bus",20000],["Rent car",20000],["Vihara",75000],["Event management",230000],["Day before wedding – food",20000],["Day before wedding – misc",8000],["Wedding day food",5000],["Room",20000]].map(function(x){return{n:x[0],b:x[1],a:"",t:""}});
+r.push({n:"Miscellaneous",b:50000,a:"",t:"",misc:1});
+var e=[];for(var i=0;i<12;i++)e.push({n:"",a:""});
+var d=[["Sudhi",200000],["Boss",200000],["Biju",215000],["Muthu",100000]].map(function(x){return{n:x[0],t:x[1],p:""}});
+return{rows:r,extras:e,debts:d};}
+var S;
+try{S=JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){S=null}
+if(!S||!S.rows)S=defaults();
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function $(id){return document.getElementById(id)}
+function num(v){var x=parseFloat(v);return isNaN(x)?0:x}
+function has(v){return v!==""&&v!=null&&!isNaN(parseFloat(v))}
+function f(n){return "₹"+Math.round(n).toLocaleString("en-IN")}
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;")}
+function inp(cls,val,path){return '<input class="'+cls+'" '+(cls==="n"?'type="text"':'type="number" inputmode="numeric" min="0"')+' value="'+esc(val)+'" data-p="'+path+'">'}
+function build(){
+$("bt").innerHTML=S.rows.map(function(r,i){
+return '<tr class="'+(r.misc?"misc":"")+'"><td>'+esc(r.n)+'</td><td>'+(r.misc?'<span id="mb"></span>':inp("",r.b,"rows."+i+".b"))+'</td><td>'+(r.misc?'<span class="mu">–</span>':inp("",r.a,"rows."+i+".a"))+'</td><td>'+(r.misc?'<span id="mt"></span>':inp("",r.t,"rows."+i+".t"))+'</td><td><span id="rem'+i+'"></span></td><td id="st'+i+'"></td></tr>'}).join("");
+$("et").innerHTML=S.extras.map(function(x,i){return '<tr><td>'+inp("n",x.n,"extras."+i+".n")+'</td><td>'+inp("",x.a,"extras."+i+".a")+'</td></tr>'}).join("");
+$("dt").innerHTML=S.debts.map(function(d,i){return '<tr><td>'+inp("n",d.n,"debts."+i+".n")+'</td><td>'+inp("",d.t,"debts."+i+".t")+'</td><td>'+inp("",d.p,"debts."+i+".p")+'</td><td><span id="dr'+i+'"></span></td><td id="ds'+i+'"></td></tr>'}).join("");
+}
+var COL=["#b4413a","#e08e45","#e5c04b","#8bb174","#4f9d8f","#4a7fb5","#7a64b5","#b564a0","#8a5a44","#5f7a8a","#c97b84","#9aa84b","#d46a3a","#6e8f3f"];
+function pie(){
+var tot=S.rows.reduce(function(s,r){return s+num(r.b)},0),a=-Math.PI/2,h="",lg="";
+S.rows.forEach(function(r,i){var v=num(r.b);if(v<=0)return;var fr=v/tot,b=a+fr*2*Math.PI,c=COL[i%COL.length];
+if(fr>.9999)h+='<circle cx="100" cy="100" r="95" fill="'+c+'"/>';
+else h+='<path d="M100 100L'+(100+95*Math.cos(a))+' '+(100+95*Math.sin(a))+'A95 95 0 '+(fr>.5?1:0)+' 1 '+(100+95*Math.cos(b))+' '+(100+95*Math.sin(b))+'Z" fill="'+c+'" stroke="var(--card)" stroke-width="1"/>';
+a=b;lg+='<div><i style="background:'+c+'"></i>'+esc(r.n)+'<span>'+f(v)+' · '+(fr*100).toFixed(1)+'%</span></div>'});
+$("pie").innerHTML=h;$("leg").innerHTML=lg;}
+function calc(){
+var adj=0,notes=[],adv=0,bal=0,base=0;
+S.rows.forEach(function(r,i){base+=num(r.b);
+if(r.misc)return;
+var fin=has(r.t),cost=fin?num(r.t):num(r.b);adv+=num(r.a);
+var rem=cost-num(r.a);bal+=Math.max(rem,0);
+$("rem"+i).textContent=f(rem);$("rem"+i).className=rem<0?"bad":"";
+var st=$("st"+i);
+if(!fin){st.innerHTML='<span class="mu">Not finalised</span>'}
+else{var d=num(r.b)-num(r.t);adj+=d;
+if(d>0){st.innerHTML='<span class="ok">Under by '+f(d)+' → +'+f(d)+' to Misc</span>';notes.push('<span class="ok">+'+f(d)+'</span> added to Miscellaneous from '+esc(r.n)+' (final cost below budget)')}
+else if(d<0){st.innerHTML='<span class="bad">Over by '+f(-d)+' → −'+f(-d)+' from Misc</span>';notes.push('<span class="bad">−'+f(-d)+'</span> taken from Miscellaneous for '+esc(r.n)+' (final cost above budget)')}
+else st.innerHTML='On budget';}
+if(num(r.a)>cost&&cost>0)st.innerHTML+=' <span class="bad">· advance exceeds total</span>';
+});
+var mi=S.rows.length-1,mr=S.rows[mi],ex=S.extras.reduce(function(s,x){return s+num(x.a)},0);
+var mbud=num(mr.b)+adj,mrem=mbud-ex;
+$("mb").textContent=f(mbud);$("mt").textContent=f(ex);
+$("rem"+mi).textContent=f(mrem);$("rem"+mi).className=mrem<0?"bad":"ok";
+$("st"+mi).innerHTML=mrem<0?'<span class="bad">Misc overspent by '+f(-mrem)+'</span>':'Base '+f(num(mr.b))+(adj?(adj>0?' + ':' − ')+f(Math.abs(adj)):'')+' − other expenses';
+$("notes").innerHTML=notes.map(function(n){return"<li>"+n+"</li>"}).join("")||'<li class="mu">No adjustments yet. Enter final totals to see savings or overruns added to Miscellaneous.</li>';
+$("etot").textContent=f(ex);
+var dT=0,dP=0;
+S.debts.forEach(function(d,i){var r=num(d.t)-num(d.p);dT+=num(d.t);dP+=num(d.p);
+$("dr"+i).textContent=f(r);$("dr"+i).className=r<0?"bad":"";
+$("ds"+i).innerHTML=r<=0?(r<0?'<span class="bad">Overpaid by '+f(-r)+'</span>':'<span class="ok">Cleared</span>'):'<span class="mu">'+(num(d.t)?Math.round(num(d.p)/num(d.t)*100):0)+'% paid</span>'});
+$("dT").textContent=f(dT);$("dP").textContent=f(dP);$("dR").textContent=f(dT-dP);
+$("cards").innerHTML=[["Total budget",f(base)],["Advance paid",f(adv)],["Balance to pay",f(bal)],["Misc left",f(mrem)],["Debt remaining",f(dT-dP)]].map(function(c){return'<div class="card"><small>'+c[0]+'</small><b>'+c[1]+'</b></div>'}).join("");
+pie();}
+document.addEventListener("input",function(e){var p=e.target.dataset&&e.target.dataset.p;if(!p)return;
+var k=p.split("."),o=S[k[0]][+k[1]];o[k[2]]=e.target.value;save();calc();});
+$("addE").onclick=function(){S.extras.push({n:"",a:""});save();build();calc()};
+$("addD").onclick=function(){S.debts.push({n:"",t:"",p:""});save();build();calc()};
+build();calc();
+</script>
+</body>
+</html>
